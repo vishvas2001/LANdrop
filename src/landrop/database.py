@@ -1,5 +1,5 @@
-from contextlib import closing
 import sqlite3
+from contextlib import closing
 from typing import Any
 
 
@@ -22,9 +22,8 @@ def init_db(db_path: str = "landrop.db") -> None:
             expires_at TEXT NOT NULL
         )
     """
-    with closing(get_connection(db_path)) as con:
-        with con:
-            con.execute(query)
+    with closing(get_connection(db_path)) as con, con:
+        con.execute(query)
 
 
 def insert_file(file_record: dict[str, Any], db_path: str = "landrop.db") -> None:
@@ -33,9 +32,8 @@ def insert_file(file_record: dict[str, Any], db_path: str = "landrop.db") -> Non
         INSERT INTO files (file_id, original_name, stored_path, size_bytes, created_at, expires_at)
         VALUES (:file_id, :original_name, :stored_path, :size_bytes, :created_at, :expires_at)
     """
-    with closing(get_connection(db_path)) as con:
-        with con:
-            con.execute(query, file_record)
+    with closing(get_connection(db_path)) as con, con:
+        con.execute(query, file_record)
 
 
 def get_file(file_id: str, db_path: str = "landrop.db") -> dict[str, Any] | None:
@@ -56,7 +54,9 @@ def list_files(db_path: str = "landrop.db") -> list[dict[str, Any]]:
         return [dict(row) for row in rows]
 
 
-def delete_expired_files(now_iso: str, db_path: str = "landrop.db") -> list[dict[str, Any]]:
+def delete_expired_files(
+    now_iso: str, db_path: str = "landrop.db"
+) -> list[dict[str, Any]]:
     """Find all expired file rows, delete them from SQLite, and return their metadata."""
     select_query = "SELECT * FROM files WHERE expires_at <= ?"
     delete_query = "DELETE FROM files WHERE expires_at <= ?"

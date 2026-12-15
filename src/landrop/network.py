@@ -1,6 +1,7 @@
-import socket
-import qrcode
 import os
+import socket
+
+import qrcode
 
 
 def get_lan_ip() -> str:
@@ -15,7 +16,7 @@ def get_lan_ip() -> str:
         try:
             s.connect(("10.255.255.255", 1))
             return s.getsockname()[0]
-        except Exception:
+        except OSError:
             return "127.0.0.1"
 
 
@@ -34,6 +35,7 @@ def print_qr_banner(port: int = 8000) -> None:
     print("=" * 50)
     qr.print_ascii(invert=True)
     print("=" * 50 + "\n")
+
 
 if __name__ == "__main__":
     print_qr_banner()

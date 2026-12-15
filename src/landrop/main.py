@@ -1,17 +1,24 @@
 import asyncio
-from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
 import tempfile
-from typing import Any
 import uuid
 import zipfile
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
+import aiofiles
 from fastapi import FastAPI, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-from landrop.database import delete_expired_files, get_file, init_db, insert_file, list_files
+from landrop.database import (
+    delete_expired_files,
+    get_file,
+    init_db,
+    insert_file,
+    list_files,
+)
 from landrop.network import print_qr_banner
 from landrop.ws_manager import ConnectionManager
 
@@ -40,7 +47,7 @@ async def ttl_reaper_loop() -> None:
     try:
         while True:
             await asyncio.sleep(REAPER_INTERVAL_SECONDS)
-            now_iso = datetime.now(timezone.utc).isoformat()
+            now_iso = datetime.now(UTC).isoformat()
             expired_files = delete_expired_files(now_iso)
 
             for record in expired_files:
@@ -88,12 +95,12 @@ async def upload_file(file: UploadFile) -> dict[str, Any]:
     stored_path = UPLOAD_DIR / file_id
     size_bytes = 0
 
-    with open(stored_path, "wb") as buffer:
+    async with aiofiles.open(stored_path, "wb") as buffer:
         while chunk := await file.read(CHUNK_SIZE):
-            buffer.write(chunk)
+            await buffer.write(chunk)
             size_bytes += len(chunk)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     file_record: dict[str, Any] = {
         "file_id": file_id,
         "original_name": file.filename or "unnamed_file",
@@ -136,9 +143,8 @@ async def download_all_files():
     if not files:
         raise HTTPException(status_code=404, detail="No files available to zip")
 
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".zip")
-    tmp_path = Path(tmp.name)
-    tmp.close()
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".zip") as tmp:
+        tmp_path = Path(tmp.name)
 
     used_names: dict[str, int] = {}
 
